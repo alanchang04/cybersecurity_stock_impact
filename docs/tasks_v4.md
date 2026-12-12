@@ -109,7 +109,10 @@
   - [x] **T7.6c 重查只有 UMD 來源的日期。** 新期間 106 筆（2021 年 6、2022 年 30、2023 年 66、2024 年 4）依 date_rule 第 3 節逐層查：SEC 層由 T7.6b 涵蓋，company、regulator、media、claim 用網路搜尋，每筆最多 4 次。
   - [x] **T7.6d 補充編碼。** 2021 年新期間的 7 筆營運影響事件，實際讀首次來源原文後重編 `core_halt_src`、`downtime_src`。另查對話紀錄，確認 2022–2024 年的補充編碼是否讀過原文，結果寫入紀錄。
   - [x] **T7.6e 重新凍結。** 重跑 `dates_Y.py`、`lib.py --year Y`、補充編碼；記錄新舊 SHA-256；確認主編碼工作表不受影響。
-- [ ] **T7.7 同期 8-K 與財務控制（原 T3.2、T3.3）。** 需要交易日曆，排在 T7.5 之後。直接呼叫 main `prepare_controls.py` 的 `finance`、`filing_check`（快取路徑改到 `.cache/sec/`），邏輯與 main 相同。
+- [x] **T7.7 同期 8-K 與財務控制（原 T3.2、T3.3）。** 需要交易日曆，排在 T7.5 之後。直接呼叫 main `prepare_controls.py` 的 `finance`、`filing_check`（快取路徑改到 `.cache/sec/`），邏輯與 main 相同。
+  - [x] **T7.7a 程式。** `controls/controls_v4.py`：讀 `prices/t0_v4.csv`（290 筆）與 `sec/cik_v4.csv`；交易日曆用 prices_v4.csv 的 SPY；把 `prepare_controls.CACHE` 改指 `.cache/sec/controls/`，User-Agent 從 `.env` 讀。逐筆呼叫 main `finance(row, 公開日前一交易日, agent)` 與 `filing_check(row, [t0−1, t0+1], agent)`，不改 main 程式。價格代號沿用 fetch_prices 的 YAHOO_SYMBOL 對照（finance 內以該代號查 Yahoo 收盤價）。輸出 `controls/controls_v4.csv`（year、slug、symbol、cik、announcement_date、t0 與 main 相同的控制欄位）。
+  - [x] **T7.7b 執行與檢查。** 列出 finance_status、confound_status 分布；抽查 5 筆市值與 8-K 命中的原始網址；說明缺漏原因（無 CIK、無 XBRL、下市無收盤價等）。不計算任何報酬。
+  - [x] **T7.7c 紀錄。** SHA-256 與分布寫入本檔。
 
 ## Phase 6 分析（資料收集停止後才執行一次）
 
@@ -234,4 +237,11 @@
   - T7.5c：重算 main 8 筆事件的 CAR，差 0.0000 個百分點，8/8 通過。
   - T7.5d：prices_v4.csv SHA-256 34989a4dafff516f962dbe99dcb54b38350e30e3a37800ebd0e296ce9365cba4；t0_v4.csv SHA-256 b9ebbed7d0e5561ccf1cbf6104cc7902bc353a4d2d8cfd5fc60e4e986adc4078。
   - 只計算估計窗天數與事件窗是否完整，未計算任何新事件的報酬或 CAR，也沒有開啟價格內容檢視。
+- 2026-12-12 T7.7（同期 8-K 與財務控制）：
+  - controls/controls_v4.py → controls/controls_v4.csv，共 290 筆，SHA-256 5695059baaf306b81c25e12547b5d3c03cf22e7d2762fb6802a784119f07b094。直接呼叫 main `prepare_controls.finance`、`filing_check`，main 程式未修改；快取放在 .cache/sec/controls/。
+  - finance_status：estimated_proxy 186、missing_or_nonpositive_disclosed_inputs 89、source_unavailable_HTTPError 15。missing 的細分記在 finance_status_detail：股數缺 33、權益無美元 XBRL 32、權益非正 24。股數缺多半是雙重股權公司（XBRL 只按股類揭露）或外國申報者；權益無美元 XBRL 多為 20-F／IFRS 申報者（SONY、UBS、VOD 等），T、VZ、PG 也在其中；HTTPError 為下市代號（Yahoo 無收盤價）、EA（Yahoo 代號已被沿用）與 OZK（不向 SEC 申報）。缺漏率 31%，高於 main 的 16%（28/180），原因是新樣本含較多外國與雙重股權發行人。
+  - 為對應 main events.csv 的細分類別，新增 finance_status_detail 欄。main 的這些細分類別不是由 prepare_controls.py 產生，本欄只依股數、權益欄位推得，核心計算與 main 相同。
+  - confound_status：recorded_8k 32、no_tagged_8k_found 258。
+  - 抽查：HAL 2023-06-30 市值 298 億美元、MCHP 2024-08-19 440 億、AWK 2024-10-04 278 億、GCI 2023-12-08 3 億，數量級都合理。8-K 命中網址抽查 SUPN（11-24 Item 2.01 併購 Adamas）、PRU、BDN，都是事件窗內的申報。
+  - 未計算任何報酬或 CAR；finance_close 為 main 邏輯中的事件前收盤價水準，不是報酬。
 
