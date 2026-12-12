@@ -140,7 +140,17 @@
 
 ## Phase 6 分析（資料收集停止後才執行一次）
 
-- [ ] **T6.1 合併。** main 的 192 筆加上 v4 新事件；依實際交易日曆只保留 t0 ≥ 2021-04-16 的新事件（A4）；去除同一股票同一交易日的重複。
+- [x] **T6.1 合併。** main 的 192 筆加上 v4 新事件；依實際交易日曆只保留 t0 ≥ 2021-04-16 的新事件（A4）；去除同一股票同一交易日的重複。
+  - 使用者決定（2026-12-12，未看任何新事件的 CAR）：KR 183b 納入，紀錄中註明公司稱為內部錯誤；同股同交易日的重複依 main 先例（ABT）保留原始紀錄，也就是其他紀錄在 date_note 中「併入」的那一筆。
+  - [x] **T6.1a 合併程式** `analysis/v4/merge_v4.py` → `analysis/v4/merged_v4.csv`，不含任何報酬或 CAR 欄位：
+    - main：data/events.csv 中研究期內的 192 筆（排除 HPE），沿用 main 的 t0 與 analysis_status；嚴重度用 v3 凍結的 `analysis/v3/coding/severity_coded.csv`（只讀）；證實日 t0 用 v3 events_v3.csv 的 audit_t0。
+    - 新期間：t0_v4.csv 中 t0 ≥ 2021-04-16 的事件，以 events_v4_Y 補上 relation 與 confirm_date，以 severity_coded_Y、severity_src_Y 補上嚴重度；price_coverage 原樣保留，T6.2 據以判定能否估計。
+    - 證實日 t0（穩健性 3）：confirm_date 是交易日就用當天，否則順延到下一個交易日（沒有時間資料，等同 date_rule 第 5 節的時間不明）。
+    - 組別：Disruptive、Mixed 為營運影響（opimpact=1），Exploitive 為 0，其餘不比較。
+    - 控制變數：controls_main_v4.csv、controls_supp_v4.csv 的 ln_market_cap_final、pb_final。
+  - [x] **T6.1b 去重**：同股票同 t0 保留原始紀錄（AGCO b27f、CYH d40b、TCBK 238f、AZO 7a40、UNH 9d6a），被併入的紀錄列入 `merged_v4_dropped.csv` 並寫明原因；程式檢查合併後沒有重複的（symbol, t0）。
+  - [x] **T6.1c 財報重疊自動判定**（新舊事件同一程序）：依 SEC submissions 的 items，在 [t0−1, t0+1] 交易日內，申報日落在窗內的 8-K／8-K/A：含 Item 2.02 → `earnings_202_auto`；含 1.01、2.01、2.02、2.05、5.02 任一 → `any_tagged_8k_auto`。只申報 6-K 的外國申報者無 items，標記 `foreign_6k_no_items`。與 v3 人工查證的 7 筆比對，並與 main／T7.7 的 confound_status 比對，不一致者逐筆列出。
+  - [x] **T6.1d 紀錄**：各期、各組筆數，RQ2a／RQ2b 處理組筆數，SHA-256；更新本檔。
 - [ ] **T6.2 主要分析。** 依 `analysis_plan_v4.md` 跑 RQ2a、RQ2b、RQ2c、分期檢查與穩健性。
 - [ ] **T6.3 測試。** 單元測試、重現 main 的平均 CAR、行情驗證。
 
@@ -287,3 +297,14 @@
   - 抽查（數量級與公開市值相符）：F：NKE 969 億、CMCSA 1,086 億；D：NVO 1,911 億、MUFG 1,424 億；A：MCD 2,086 億、DELL 896 億（未變）；C：DKNG 313 億；分割：UONE 維持 main 人工值。
   - main_split_unverified 9 列：WBD、KO、BTM、EA、SRDX、MASI 查 Yahoo 確認公開日後無分割；FARM、SEM、WOW 已下市，無法查。
   - 結論：main 的 analyze.py 用的是原始欄位，修正值只在 v4 合併分析時使用；main 報告的 RQ 結果不變。v4 報告需揭露 main 控制變數的上述錯誤。未計算任何報酬或 CAR。
+- 2026-12-12 T6.1：merge_v4.py → merged_v4.csv（477 列，SHA-256 16b539c33643d359a46f5b7ffa15f7f0938e6bccd8a25c0f85ab4cbcf4438af1，重跑結果相同）、merged_v4_dropped.csv（5 列，013897e1…）、merged_v4_checks.md（b9168322…）。不含任何報酬或 CAR 欄位。
+  - main 192 筆：Exploitive 166、Disruptive 13、Mixed 13。新期間 285 筆（t0 ≥ 2021-04-16 的 290 筆，去重 5 筆）：Exploitive 157、Mixed 80、Disruptive 48。
+  - 去重移除（保留原始紀錄）：AGCO b2a7（Mixed，保留 Disruptive b27f）、CYH 7871、TCBK 16cb（Mixed，保留 Exploitive 238f，依使用者決定）、AZO e2a7、UNH 50d1。KR 183b 納入，merge_note 寫明公司的說法。
+  - 新期間可估計（price_coverage = ok）265 筆：營運影響 121、Exploitive 144。不可估計 20 筆：no_prices 18、EA car_window_missing、HOOD 估計窗 42 天。
+  - 財報重疊自動判定：v3 人工查證 7 筆全部一致（Item 2.02：LEE、MASI、UNFI、BLDR、UFPT 為 1，NUE、CCLD 為 0）；any_tagged_8k_auto 與 main／T7.7 的 confound_status 無不一致。Item 2.02：main 16 筆、新期間 16 筆。只申報 6-K 的外國申報者沒有 items（main 22 筆、新期間 40 筆），記為 foreign_6k_no_items，earnings_202_auto = 0，與 main 只看 8-K 的做法相同；報告列為限制。
+  - 可估計樣本的筆數：
+    - RQ2a 營運影響排除 2.02 後：main 21、新期間 115。
+    - RQ2b 處理組（發行人層級、core_halt = Y、排除 2.02）：main 9、新期間 11。
+    - RQ2b-S（core_halt_src = Y）：新期間 14。
+    - 證實日 t0 有值：main 106（v3 audit_t0）、新期間 144。
+  - 尚未計算任何新事件的 CAR。
