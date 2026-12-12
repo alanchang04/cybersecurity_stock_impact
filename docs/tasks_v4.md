@@ -151,7 +151,31 @@
   - [x] **T6.1b 去重**：同股票同 t0 保留原始紀錄（AGCO b27f、CYH d40b、TCBK 238f、AZO 7a40、UNH 9d6a），被併入的紀錄列入 `merged_v4_dropped.csv` 並寫明原因；程式檢查合併後沒有重複的（symbol, t0）。
   - [x] **T6.1c 財報重疊自動判定**（新舊事件同一程序）：依 SEC submissions 的 items，在 [t0−1, t0+1] 交易日內，申報日落在窗內的 8-K／8-K/A：含 Item 2.02 → `earnings_202_auto`；含 1.01、2.01、2.02、2.05、5.02 任一 → `any_tagged_8k_auto`。只申報 6-K 的外國申報者無 items，標記 `foreign_6k_no_items`。與 v3 人工查證的 7 筆比對，並與 main／T7.7 的 confound_status 比對，不一致者逐筆列出。
   - [x] **T6.1d 紀錄**：各期、各組筆數，RQ2a／RQ2b 處理組筆數，SHA-256；更新本檔。
-- [ ] **T6.2 主要分析。** 依 `analysis_plan_v4.md` 跑 RQ2a、RQ2b、RQ2c、分期檢查與穩健性。
+- [x] **T6.2 主要分析。** 依 `analysis_plan_v4.md` 跑 RQ2a、RQ2b、RQ2c、分期檢查與穩健性。
+  - 使用者決定（2026-12-13，資料收集停止）：不用 CRSP 補行情（18 筆 no_prices 與 EA 不納入）；2022–2024 的補充編碼不回原文重編，RQ2b-S 照現有編碼，報告揭露其依據為搜尋摘要。
+  - 操作定義（在計算任何新事件 CAR 前寫定，補足 analysis_plan_v4.md 未寫到的細節）：
+    - **CAR**：一律呼叫 main `analyze.market_car`（SPY 市場模型，估計窗 −250…−31，CAR[−1,+1]，百分點）。main 期間用 `analyze.load_analyzed_events()` 的 car_m1_p1_pp 與 car_next_session_pp（沿用 main，含 main 的估計窗下限規則）；新期間用 prices_v4.csv 加上 data/prices.csv 的 SPY，至少 120 個配對日，算不出來的列為不可估計並列出。
+    - **組別**：營運影響（opimpact = 1）對 Exploitive。財報重疊 = earnings_202_auto = 1。RQ2a、RQ2b 兩組都排除財報重疊；RQ2c 不排除。RQ2b 處理組 = 營運影響、entity_level = issuer、core_halt = Y；RQ2b-S 改用 core_halt_src。
+    - **每個比較、每個樣本（新期間、main 期間、合併）都報告**：Welch 差距與 95% CI、秩和檢定 p、群聚 CI，以及 OLS（CAR ~ 組別 + ln 市值 + P/B + 年份固定效果，HC1）。
+      - 群聚 CI：CAR ~ 組別的 OLS，用 cluster-robust 標準誤（CR1，自由度 G−1）。群聚沿用 v3：同一發行人，或 t0 相距不超過 2 個交易日，就連成同一群。
+      - 控制變數用 ln_market_cap_final、pb_final；兩者有缺的事件不進 OLS。
+    - **合併估計（期間固定效果）**：合併樣本做 CAR ~ 組別 + 年份固定效果（HC1）。年份 = t0 的年份；以樣本中最早的年份為基準，其餘每年一個虛擬變數。main 的 MUFG（t0 2024-12-26）因此與新期間的 2024 年同組。單一期間的 OLS 也用同樣的年份虛擬變數。
+    - **判定**：
+      - RQ2a「支持」須同時符合三點：合併估計的 95% CI 不含 0；新期間 Welch 差距與合併估計同號；Holm 校正後 p < 0.05。
+      - RQ2b 只看新期間：Welch 95% CI 不含 0，且 Holm 校正後 p < 0.05。
+      - Holm 對兩個 p 值做校正：RQ2a 用合併估計的 p，RQ2b 用新期間 Welch 的 p。
+      - RQ2c 與 RQ2b-S 只描述，不進 Holm。
+    - **穩健性**（RQ2a、RQ2b 各做，新期間、合併兩個樣本都做）：
+      1. 拿掉絕對 CAR 最大的 1、2、3 筆。
+      2. t0 順延一個交易日。
+      3. 證實日：有 confirm_t0 且不同於 t0 者，在 confirm_t0 重算；main 用 v3 的 car_auditdate_pp。
+      4. 兩組都排除 any_tagged_8k_auto = 1。
+      5. 新期間 Disruptive、Mixed 各自對 Exploitive。
+      6. A3 加權：每年 Exploitive 的權重 = 該年營運影響筆數 ÷ 該年 Exploitive 筆數，用加權 OLS（HC1）求差距。
+    - 探索性（不作確認性結論）：新期間營運影響組內核心停擺 Y 對 N/U、停擺天數。
+  - [x] **T6.2a 程式** `analysis/v4/analyze_v4.py`：先用 main 期間重現 v3 的 main 結果（例如 v3 RQ2a −1.97），驗證程式後才納入新期間。
+  - [x] **T6.2b 執行一次**：輸出 `analysis/v4/output/events_car_v4.csv`、`summary_v4.json`，記錄 SHA-256。
+  - [x] **T6.2c 紀錄**：結果摘要與判定寫入本檔。
 - [ ] **T6.3 測試。** 單元測試、重現 main 的平均 CAR、行情驗證。
 
 - [ ] **T6.4 報告與交付。** 寫 `analysis/v4/report_v4.md` 與 README；最終重跑；確認 `git diff HEAD` 為空。
@@ -308,3 +332,20 @@
     - RQ2b-S（core_halt_src = Y）：新期間 14。
     - 證實日 t0 有值：main 106（v3 audit_t0）、新期間 144。
   - 尚未計算任何新事件的 CAR。
+- 2026-12-13 T6.2（analyze_v4.py）：
+  - T6.2a 驗證：`--main-only` 模式不計算新事件 CAR，只用 main 期間重現 v3，全部一致到 1e-9：營運影響 − Exploitive −1.968 [−4.954, +1.018]；發行人核心停擺 − Exploitive −5.047 [−8.648, −1.447]；H1 −0.729（n = 192）。新寫的 HC1 OLS 與 v3 `ols_hc1` 係數、標準誤相同；CR1 在每筆一群時等於 HC1。
+  - T6.2b 只執行一次（這是新事件 CAR 第一次計算）：output/events_car_v4.csv（SHA-256 979a2f22fc4be4f37eb599f30938a1c0a102588811e87c2d67d80d2e769d81b5）、output/summary_v4.json（6cbbc8a71721f95694c2f0741115fd1c4682daffe298b97ef8f0fd039f1a8b31）。
+  - 樣本：可估計 457 筆，main 192、新期間 265。新期間不可估計 20 筆，與 T6.1 相同：no_prices 18、EA、HOOD。新期間證實日與 t0 不同、需重算的 60 筆全部算得出來。
+  - 平均 CAR（H1）：新期間 −0.85 [−1.33, −0.37]；main −0.73 [−1.40, −0.06]；合併 −0.80 [−1.20, −0.41]。
+  - 主要結果（差距，百分點，Welch 95% CI）：
+    - RQ2a 新期間 +0.30 [−0.62, +1.22]（115 對 135）；main −0.32 [−3.44, +2.81]；合併 +0.09 [−0.78, +0.96]。合併估計（年份固定效果）+0.14 [−0.83, +1.10]，p = 0.78。
+    - RQ2b 新期間 +0.48 [−2.29, +3.25]（11 對 135），p = 0.71；main −2.72 [−6.45, +1.00]（9 對 155）。
+    - Holm 校正後 p：RQ2a 1.00、RQ2b 1.00。
+  - **判定：RQ2a 不支持**（合併 CI 含 0；新期間方向與合併同為正，但 Holm p = 1.00）。**RQ2b 不支持**（新期間 CI 含 0）。
+  - 次要與敏感度：
+    - RQ2c 新期間 +0.55 [−0.42, +1.52]、main −1.97、合併 −0.13 [−1.03, +0.78]。
+    - RQ2b-S 新期間 −0.38 [−2.82, +2.06]（14 對 135）。
+    - 群聚 CI、控制變數加年份固定效果的 OLS、秩和檢定，結論都相同；新期間 RQ2a 的群聚 CI 為 [−0.79, +1.38]（G = 71）。
+  - 穩健性（新期間與合併，RQ2a、RQ2b）：拿掉 1–3 筆極端值、t0 順延、證實日、排除任何指定 8-K、A3 加權，CI 全部含 0。新期間 Disruptive 對 Exploitive +1.21 [−0.35, +2.77]，Mixed 對 Exploitive −0.29 [−1.24, +0.67]。
+  - 探索性：新期間營運影響組內，核心停擺 Y 對 N/U 為 +1.20 [−1.46, +3.86]（16 對 105）。UMD 停擺天數在新期間幾乎全為 unknown（120／121），無法分析。
+  - 解讀：v3 在 main 期間的探索性結果（發行人核心停擺 −5.05）沒有在獨立的新期間重現；新期間方向甚至為正。所有事件平均約 −0.8 個百分點的負向反應在兩期都存在，但營運影響事件並沒有比 Exploitive 更負。
