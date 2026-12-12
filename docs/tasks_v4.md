@@ -1,0 +1,226 @@
+# v4 任務清單：延長研究期間
+
+> 依 `docs/research_plan_v4.md` 執行。每項完成後在「執行紀錄」寫下日期、結果、偏離與原因。
+> 第一階段只做 2024 年試點。Phase 5 是檢查點，只看筆數決定是否繼續往前做；Phase 6 的分析在資料收集停止後才執行一次。
+
+## 約束
+
+- **不修改的檔案：** `data/`、`output/`、`analyze.py`、`plot_car.py`、`prepare_*.py`、`report_template.md`、根目錄 `README.md`、兩份舊匯出檔，以及 `new data/` 中的原始檔。
+- **新檔案位置：** 只放在 `analysis/v4/` 與 `docs/`。網路快取放在 `analysis/v4/.cache/`，已被 gitignore。
+- **盲化：** 事件清單（上市比對、日期、類型）與嚴重度編碼，都在**計算 CAR 之前**凍結並記錄雜湊；查核工作表不含任何報酬。
+- **Git：** 不 commit、不 push。
+- **SEC：** 使用通用 User-Agent，不放個人資訊；請求之間保持間隔（每秒 10 次以下）。
+- **Python：** `C:\Users\alanchang\AppData\Local\Python\pythoncore-3.14-64\python.exe -X utf8`。
+
+## Phase 0 準備
+
+- [x] **T0.1 記錄輸入。**
+  - 記錄新匯出檔的 SHA-256，並確認它是舊資料的超集合（3,001 筆內容相同）。
+  - 寫 `analysis/v4/inputs/SOURCE.md`。
+- [x] **T0.2 資料概況。**
+  - `profile_v4.py`：依年份統計筆數、欄位缺漏、`original_method` 與事件類型分布。
+  - 產生 `output/profile.md`。
+- [x] **T0.3 日期規則文件。** 寫 `date_rule.md`：固定搜尋順序、來源類型、盤後規則、證實日欄位。
+- [x] **T0.4 分析計畫。**
+  - 寫 `analysis_plan_v4.md`，在任何新 CAR 之前寫定：RQ2a、RQ2b、RQ2c、分期檢查、穩健性、停止規則。
+  - 揭露事前已知的 v3 結果。
+
+## Phase 1 2024 年試點：候選比對
+
+- [x] **T1.1 抽樣框。**
+  - 2024 年全部營運影響紀錄，加上 Exploitive 固定種子抽樣（筆數相同）。
+  - 依事件國家分為美國、非美國兩組。
+- [x] **T1.2 自動名稱比對。**
+  - 下載 SEC 代號表（`company_tickers_exchange.json`）與 EDGAR 公司名稱表，用正規化名稱比對組織名稱。
+  - 產生候選清單；沒有候選者標為 `no_direct_match`，與 main 相同。
+- [x] **T1.3 驗證比對器。**
+  - 拿 main 的 2025–2026 年紀錄測試：main 已納入的 192 筆中，比對器能抓到多少（召回率）。
+  - 召回率太低就先調整比對規則，再處理 2024 年。
+
+## Phase 2 2024 年試點：人工查核（盲化）
+
+- [x] **T2.1 上市查核。**
+  - 每個候選逐筆確認：事件當時是否在美國交易所上市、母子公司關係、是否為受害者本身。
+  - 狀態沿用 main 的類別，並記錄證據連結。
+- [x] **T2.2 日期查核。** 依 `date_rule.md` 逐筆查最早公開日、來源類型、證實日與 t0。
+- [x] **T2.3 凍結事件清單。** 存成 `events_v4_2024.csv`，記錄 SHA-256。
+
+## Phase 3 行情與控制變數
+
+- [x] **T3.1 行情。**（只抓價格、驗證抓法；新事件的 CAR 等到 Phase 6 才計算）
+  - 從 Yahoo 抓個股與 SPY 的還原收盤價，存成 `prices_v4.csv`。
+  - **驗證：** 用同一套抓法，重算 main 數筆事件的 CAR，結果要和 main 一致。
+- [ ] **T3.2 同期 8-K。** 用 SEC submissions 查事件窗內的指定項目，並分出 Item 2.02。
+- [ ] **T3.3 財務控制。** 比照 main 的 `prepare_controls` 邏輯：事件前市值與 P/B。
+
+## Phase 4 嚴重度編碼（盲化）
+
+- [x] **T4.1 編碼。**
+  - 新營運影響事件依 v3 的 `severity_rules.md` 編碼：核心停擺、層級、停擺時間、勒索軟體。
+  - 依據描述與來源，不看 CAR。
+  - 凍結並記錄 SHA-256。
+
+## Phase 5 檢查點（不看 CAR）
+
+- [x] **T5.1 試點報告。**（`analysis/v4/checkpoint_2024.md`；等待使用者確認）
+  - 報告：命中率、每筆耗時、存續偏差造成的流失、事件類型比例、營運影響事件累計數。
+  - 依停止規則（只看筆數，見 `analysis_plan_v4.md`）建議是否繼續做 2023 年，交給使用者確認。
+  - 繼續的話，對下一個年份重複 Phase 1–4；停止時才進入 Phase 6。
+
+## Phase 5b 計畫修正（使用者已確認，2026-12-12）
+
+- [x] **T5.2 寫入修正。** analysis_plan_v4.md 第 7 節 A1（固定做到 2020 年）、A2（補充嚴重度編碼）、A3（2020–2023 年 Exploitive 1:1 抽樣）；`coding/severity_rules_supplement.md`。
+- [x] **T5.3 程式通用化。** review、dates、freeze、編碼工作表改為依年份執行；2024 年的輸出重跑後雜湊不變。
+- [x] **T5.4 2024 年補充編碼。** 23 筆營運影響事件依 A2 編 `core_halt_src`、`downtime_src`，凍結雜湊。
+
+## Phase 5c 計畫修正 A4（使用者已確認，2026-12-12；仍未計算任何新事件的 CAR）
+
+- [x] **T5.5 寫入 A4。** analysis_plan_v4.md 第 8 節：排除 COVID 崩盤影響的事件（寬定義 2020-02-20～2020-04-30），新期間改為 t0 ≥ 2021-04-16；寫明理由、判定方式、對 RQ2b 筆數的影響，以及 2020 年凍結檔保留但不使用。
+- [x] **T5.6 SEC 聯絡設定。** 聯絡字串只放在 `analysis/v4/.env`（已被 .gitignore 的 `.env` 排除），程式從環境變數 `SEC_USER_AGENT` 讀取；不寫進任何會進版本控制的檔案。驗證 `git check-ignore`。
+- [x] **T5.7 更新後續任務範圍。** T7.5 行情改從 2020-04-01 抓（t0 = 2021-04-16 的估計窗起點約為 2020-04-17）；T7.6 與 Phase 6 只處理新期間內的事件；T6.1 合併時依實際交易日曆判定 t0 ≥ 2021-04-16。
+
+## Phase 7 2023 → 2020 逐年處理（每年依序完成 a–g 再進下一年）
+
+每個年份 Y（2023、2022、2021、2020）：
+
+- a. **比對**：`match_v4.py --year Y`，輸出 frame 與 candidates（已先跑出筆數：2023 有候選 389 筆、2022 311、2021 179、2020 219）。
+- b. **上市查核**：`review_Y.py`，人工確認每筆候選；事件當時的上市狀態要特別注意（越早年越多後來下市或被併購）。
+- c. **A3 抽樣**：Exploitive 隨機抽到與營運影響同筆數。
+- d. **日期查核**：`dates_Y.py`，依 `date_rule.md`。
+- e. **凍結**：`events_v4_Y.csv` 與其 SHA-256。
+- f. **嚴重度**：主編碼（v3 規則），加上 A2 補充編碼，各自凍結。
+- g. **紀錄**：寫入執行紀錄。
+
+| 年份 | a | b | c | d | e | f | g |
+|---|---|---|---|---|---|---|---|
+| 2023 | [x] | [x] | [x] | [x] | [x] | [x] | [x] |
+| 2022 | [x] | [x] | [x] | [x] | [x] | [x] | [x] |
+| 2021 | [x] | [x] | [x] | [x] | [x] | [x] | [x] |
+| 2020 | [x] | [x] | [x] | [x] | [x] | [x] | [x] |
+
+- [ ] **T7.5 行情**：一次重跑 `fetch_prices.py`，期間改從 2020-04-01 起（A4），只抓新期間（t0 ≥ 2021-04-16）事件的代號；重做抓法驗證，產生各年的 t0。
+- [x] **T7.6 SEC 與日期重查**（使用者 2026-12-12 確認；範圍是新期間 t0 ≥ 2021-04-16 的 291 筆）。聯絡字串從 `analysis/v4/.env` 的 `SEC_USER_AGENT` 讀取。
+  - [x] **T7.6a 工具與 CIK。** `sec/sec_lib.py`：讀 .env、每秒最多 5 次請求、原始回應快取在 `.cache/sec/`（gitignored）。`sec/cik_v4.py` → `sec/cik_v4.csv`：新期間全部代號對到 CIK；已下市代號用 EDGAR 公司名稱查詢補上並註明。
+  - [x] **T7.6b EDGAR 日期核對。** `sec/edgar_dates.py` → `sec/edgar_hits.csv`：每筆事件用 EDGAR 全文檢索，條件為該 CIK、期間 [UMD event_date − 30 天, announcement_date + 3 天]、資安關鍵字；附表單、送件日與 acceptanceDateTime（換成美東時間）。人工判讀：SEC 揭露早於現有公開日，或同日且有時間，就更新 `dates_Y.py`。
+  - [x] **T7.6c 重查只有 UMD 來源的日期。** 新期間 106 筆（2021 年 6、2022 年 30、2023 年 66、2024 年 4）依 date_rule 第 3 節逐層查：SEC 層由 T7.6b 涵蓋，company、regulator、media、claim 用網路搜尋，每筆最多 4 次。
+  - [x] **T7.6d 補充編碼。** 2021 年新期間的 7 筆營運影響事件，實際讀首次來源原文後重編 `core_halt_src`、`downtime_src`。另查對話紀錄，確認 2022–2024 年的補充編碼是否讀過原文，結果寫入紀錄。
+  - [x] **T7.6e 重新凍結。** 重跑 `dates_Y.py`、`lib.py --year Y`、補充編碼；記錄新舊 SHA-256；確認主編碼工作表不受影響。
+- [ ] **T7.7 同期 8-K 與財務控制（原 T3.2、T3.3）。** 需要交易日曆，排在 T7.5 之後。直接呼叫 main `prepare_controls.py` 的 `finance`、`filing_check`（快取路徑改到 `.cache/sec/`），邏輯與 main 相同。
+
+## Phase 6 分析（資料收集停止後才執行一次）
+
+- [ ] **T6.1 合併。** main 的 192 筆加上 v4 新事件；依實際交易日曆只保留 t0 ≥ 2021-04-16 的新事件（A4）；去除同一股票同一交易日的重複。
+- [ ] **T6.2 主要分析。** 依 `analysis_plan_v4.md` 跑 RQ2a、RQ2b、RQ2c、分期檢查與穩健性。
+- [ ] **T6.3 測試。** 單元測試、重現 main 的平均 CAR、行情驗證。
+
+- [ ] **T6.4 報告與交付。** 寫 `analysis/v4/report_v4.md` 與 README；最終重跑；確認 `git diff HEAD` 為空。
+
+## 執行紀錄
+
+（每項完成後在此追加。）
+
+- 2026-12-12 計畫調整（執行前）：為避免依結果決定是否繼續收集資料，把檢查點移到分析之前（Phase 5），主要分析（Phase 6）在資料收集停止後才執行一次；T3.1 只抓價格、驗證抓法，不計算新事件的 CAR。
+- 2026-12-12 T0.1：新匯出檔 SHA-256 ee9fa325…；12,688 筆，包含舊聯集 3,001 筆；重疊紀錄只有 1 筆 country 寫法不同（Taiwan (Province of China) → Taiwan）。來源寫在 analysis/v4/inputs/SOURCE.md。
+- 2026-12-12 T0.2：profile_v4.py → output/profile.md。2025 年以前的 reported_date 全部空白（UMD 處理流程強制設定，11,044 筆 change_log 有記載）；magnitude/duration/scope 在 2024 年以前幾乎是空的；美國紀錄的營運影響占比 2020 年 0.50 → 2025 年 0.27，跨期分類可比性列為風險。
+- 2026-12-12 T0.3–T0.4：date_rule.md（joseph 規則的固定程序）；analysis_plan_v4.md 在任何新 CAR 之前寫定，揭露 v3 結果，並註明 RQ2b 的確認性證據只看新期間。
+- 2026-12-12 T1.1：matching/match_v4.py → frame_2024.csv。2024 年（依 event_date）營運影響 518 筆全部，加上 Exploitive 721 筆中以種子 20261212+2024 抽出 518 筆，共 1,036 筆；與 main 的上市比對表沒有重疊。
+- 2026-12-12 T1.2：偏離：SEC 拒絕不含聯絡資訊的連線（HTTP 403），代號清單改用 Nasdaq Trader Symbol Directory（現行 Nasdaq／NYSE／NYSE American 非 ETF 證券，5,791 個正規化名稱）；另加入 Wikidata 子公司／品牌別名（42,908 個名稱，母公司在三家交易所有代號）與 main 已納入事件的組織名稱別名。結果：177 筆紀錄有候選（214 列）。
+- 2026-12-12 T1.3：以 main 已納入事件測試（不用 main 別名，避免循環）：代號仍在現行清單的 183 筆中，只用上市名稱召回率 0.81，加上 Wikidata 別名 0.88；另有 9 筆代號已不在現行清單（存續偏差的量級參考）。未命中多為深層子公司或品牌（Red Hat、Blizzard 等），列於 matching/recall_main.md。
+- 2026-12-12 T2.1：review/review_2024.py → listing_2024.csv。納入 73 筆：營運影響 23、Exploitive 50；排除：撞名 100、Nidec（2016 年已自 NYSE 下市）、VARTA AG、Beeline、Life360（事件時尚未在美國上市）、Coinbase 使用者釣魚。2 筆比對器誤配，人工更正代號（Delta → DAL、QuoteWizard → TREE）。EA 事件當時在 Nasdaq 上市、現已下市，只靠 Wikidata 別名找到。
+- 2026-12-12 T2.2：review/dates_2024.py → dates_2024.csv，73 筆全部有日期。
+  - 首次來源類型：sec 19、claim 18、media 17、company 13、regulator 6。
+  - 與 UMD event_date 比較：相同 35、較晚 30、較早 8。較晚多半是因為 UMD 記的是偵測日或入侵日。
+  - date_status：day_only 65、exact 4、umd_source_only 4（Club Penguin、Dell 第三波、GM、Paysign）。
+  - 5 筆 Exploitive 的首次公開日落在 2025：CHKP、IHRT、AVGO、HCSG、BTM。這些事件依 UMD event_date 屬於 2024 抽樣框，與 main 的比對表沒有重疊，所以不會重複計算；分期檢查時依 announce_year 歸期。
+  - 待覆核：DAL 的首次出現日與證實日（Nam3L3ss 資料自 11-08 起分批釋出）；DBX 的 17:15 是依 EDGAR 推定，會影響 t0 是否順延。
+  - LKQ 的 8-K 稱事業單位營運中斷，但仍沿用 UMD 類型 Exploitive，不做改判（與 main 一致）。
+- 2026-12-12 T2.3：review/freeze_2024.py（T5.3 後改為 `review/lib.py --year 2024`）→ analysis/v4/events_v4_2024.csv。73 筆（Disruptive 15、Mixed 8、Exploitive 50），SHA-256 cd188fc7ab2bc525ab3737c6a3efbe84e875f5567bc3677ee45775641d1e4483，重跑結果相同。檔內不含任何報酬資料；t0 留到 T3.1 計算。
+- 2026-12-12 T3.1：prices/fetch_prices.py → prices_v4.csv、t0_v4_2024.csv、validation.md。
+  - 來源：Yahoo chart v8 adjclose，期間 2022-09-01 至 2025-12-31，與 main 同一個端點、同一個欄位。
+  - 驗證：重算 main 8 筆已納入事件（t0 介於 2024-08 至 2025-11，兩邊估計窗都完整）的 CAR，與 main 價格算出的結果差 0.0000 個百分點，8/8 通過。
+  - 偏離：Yahoo 已把 EA、BTM 代號重新分配給新證券（firstTradeDate 2026-07）。EA 比照 main 改用 Stock Analysis，與 main 重疊的 254 個交易日報酬差 0。BTM 的 Stock Analysis 也無資料（main 用 ChartExchange，且 main 的價格自 2025-04-08 起，不夠估計窗），列為行情缺漏，比照 main 的「已比對發行人，行情缺漏」。
+  - IGT 於 2025 年更名 Brightstar Lottery，改用 BRSL 代號抓取；與 main 的 BRSL 價格重疊 388 日，報酬差小於 5e-7。
+  - t0：同日 61、非交易日順延 10、盤後順延 2（DBX 推定 17:15、RGEN 23:05）。ACN 06-19 是 Juneteenth 休市，順延到 06-20。行情涵蓋：ok 72、缺漏 1（BTM）。
+  - 新事件的 CAR 沒有計算。
+- 2026-12-12 順序調整：T3.2、T3.3 需要 SEC 連線，必須先由使用者提供 User-Agent 聯絡字串（隱私原則：不得自行使用使用者的 email），因此先做不依賴 SEC 的 T4.1、T5.1。T4.1、T5.1 都不使用 8-K 或財務資料，順序調整不影響結果。
+- 2026-12-12 T4.1：coding/make_severity_sheet_2024.py（T5.3 後改為 `make_severity_sheet.py --year 2024`）→ severity_sheet_blind_2024.csv（23 筆，只有 UMD 文字欄位）；coding/code_severity_2024.py → severity_coded_2024.csv，SHA-256 77ce17ebcd4b6604ef27bdbc8c5d69a94c0632d45756974b7f643a78498d5b5f（重跑結果相同）。
+  - 結果：downtime unknown 22、le1d 1；core_halt Y 4、U 11、N 8；ransomware Y 11；entity_level issuer 18、subsidiary 5；issuer 且 core_halt=Y 共 3 筆（MCHP、LDI、IGT）。
+  - 限制：2024 年 UMD 的 magnitude/duration/scope 全為 NA，只能依一句話的 description 編碼，所以 U 偏多。main 期間 issuer 且 core_halt=Y 為 13/26，這個差距主要反映資料欄位的完整度，不一定代表事件嚴重度不同。已列入 T5.1 的待決事項。
+- 2026-12-12 T5.1：analysis/v4/checkpoint_2024.md。營運影響累計 49 筆（main 26 + 2024 年 23），依停止規則應繼續做 2023 年。待使用者決定：是否繼續、SEC 聯絡字串、是否預先登記 2025 年以前的補充嚴重度編碼（依首次來源原文，只作敏感度分析）、與 joseph 確認 main 只用近兩年資料的原因。未計算任何新事件的 CAR。
+- 2026-12-12 T5.2：使用者確認一律做到 2020 年，並採用補充編碼。analysis_plan_v4.md 新增第 7 節 A1–A3；coding/severity_rules_supplement.md。A3（Exploitive 1:1）是我依人工量提出的：2020–2023 年有候選的紀錄共 1,098 筆，是 2024 年的 6 倍。只依筆數決定，未看任何報酬資料。
+- 2026-12-12 T5.3：新增 review/lib.py（write_listing、selected 含 A3、write_dates、freeze）；review_2024.py、dates_2024.py 改為呼叫 lib；freeze_2024.py 由 `lib.py --year Y` 取代；make_severity_sheet.py 改為依年份。重跑後 listing_2024、dates_2024、events_v4_2024、severity_sheet_blind_2024、severity_coded_2024 的 SHA-256 都不變。
+- 2026-12-12 T5.4：coding/code_severity_src_2024.py（共用 src_lib.py）→ severity_src_2024.csv，SHA-256 feb6ef2c776b3f2ba38f0711967f25047a9966e7282b8ffed4be2c9f576e8fdf。
+  - core_halt_src：Y 4、U 6、N 13。主編碼的 11 筆 U 中，5 筆因原文寫明營運照常改為 N，6 筆仍為 U。
+  - 另有兩筆和主編碼方向相反：BSET 由 N 改為 Y（8-K 寫明製造廠停工），IGT 由 Y 改為 N（6-K 寫明面向客戶的系統未受影響）。
+  - 發行人本身且 core_halt_src=Y 仍為 3 筆（MCHP、LDI、BSET）。2024 年嚴重停擺事件少，不全是欄位不完整造成的。
+- 2026-12-12 比對器修正（Phase 7 開始前，適用所有年份）：matcher 只用現行上市清單，會系統性漏掉事件後才下市或被併購的公司。新增 Wikidata 歷史上市名單（.cache/wikidata_listed_hist.csv：4,489 筆 NYSE／Nasdaq／NYSE American 陳述，其中 479 筆有下市日期；涵蓋不完整，例如沒有 DISH），只取代號不在現行清單者，作為 `wikidata_hist` 別名。召回率測試（recall_main.md）不變。
+  - 重跑 2024–2020 年的比對：2024 年有候選的紀錄由 177 增為 187 筆。
+  - 2024 年新納入 5 筆：營運影響 2 筆（SBSW／Stillwater、NPKI／Newpark），Exploitive 3 筆（ROKU ×2、KLG）。另排除 MoneyGram、Panera、Rite Aid，事件當時都沒有在交易所上市。
+  - 2024 年重新凍結：events_v4_2024.csv 共 78 筆（Disruptive 15、Mixed 10、Exploitive 53），SHA-256 08847a824cb59333f5a1e22bd812da7e691a55f725114004258dad25dfd3498c；severity_coded_2024 SHA-256 12c0c7c6…；severity_src_2024 SHA-256 31653aa9…。舊雜湊作廢。
+  - 這次修正只為提高召回率，依據是名單涵蓋範圍，未看任何報酬資料。
+- 2026-12-12 Phase 7／2023：
+  - b. review/review_2023.py → listing_2023.csv：有候選的 416 筆紀錄中納入 171 筆（營運影響 65、Exploitive 106）；排除 23 筆（事件前已下市 10、非受害角色 6、事件時未在交易所上市 4、非美國交易所 3），其餘為同名誤配或無直接比對。
+  - c. A3 抽樣（種子 20261212+2023+1）：Exploitive 106 → 65；selected 共 130 筆。
+  - d. review/dates_2023.py → dates_2023.csv：claim 34、regulator 34、media 31、company 19、sec 12；date_status umd_source_only 66、day_only 61、registry_proxy 3。首次公開日晚於 UMD event_date 23 筆、早於 10 筆。
+    - umd_source_only 偏多：主要是 JD Supra 轉述的州 AG 通報與 MOVEit 名單類小事件，通報日依 UMD；SEC 申報日待 T7.6 用 EDGAR 補核（ATEN、LUMN、MMS）。
+    - UMD 日期錯誤：WDC（01-31 → 2023-04-02）、Zscaler（UMD 2023-10-01，實為 2024-05-08，announce_year 2024；仍歸 2023 年 frame，未與 2024 年重複）。
+  - e. events_v4_2023.csv：130 筆（Mixed 49、Disruptive 16、Exploitive 65），SHA-256 f131cf74da764e7b8c60efebf3707620601b8cbd7ef898fe99c1b55a968ab6d3。
+  - f. severity_sheet_blind_2023.csv（65 筆）；主編碼 code_severity_2023.py（共用 code_lib.py）→ severity_coded_2023.csv，SHA-256 3d6fa227a5eff99de7dc5878995240e8cd957ecfa19c9657720db0e47e8f910f：core_halt Y 6、U 33、N 26；ransomware Y 36；issuer 54、subsidiary 11；issuer 且 Y 4 筆。
+    - 判例補充：MOVEit／GoAnywhere 竊資、只有官網 DDoS 編 N；ransomware 依字面（只寫 Cl0p gang 者編 N）。
+  - f. A2 補充編碼 code_severity_src_2023.py → severity_src_2023.csv，SHA-256 3aa5f1bf1e73a0826a7bdf228c1d6f82662673d2d3730fee8b16d2a3dd0cb787：core_halt_src Y 12、U 15、N 38；主編碼 U 33 筆中 7 筆改 Y、12 筆改 N；Spotify 由 Y 改 U（中斷範圍未證實）；issuer 且 Y_src 9 筆。
+  - 全程未計算任何新事件的 CAR，未開啟行情檔。
+- 2026-12-12 Phase 7／2022：
+  - b. review/review_2022.py → listing_2022.csv：有候選的 324 筆紀錄中納入 104 筆（營運影響 34、Exploitive 70）；排除 22 筆（非受害角色 8：加盟／授權經營、未控股合資、已出售子公司、第三方機構；事件時未上市 5；同一事件重複列 4；事件前已下市 3；Nasdaq 暫停交易的俄羅斯 ADR 1；Starlink 1 筆併入未上市）。比對器誤配而人工更正：Apria→OMI、Old Point→OPOF、United HealthCare Services→UNH、Rogers Communications→RCI、BRP→DOOO。
+  - c. A3 抽樣（種子 20261212+2022+1）：Exploitive 70 → 34；selected 共 68 筆。
+  - d. review/dates_2022.csv：company 22、claim 16、media 15、regulator 12、sec 3；date_status day_only 36、umd_source_only 30、registry_proxy 2。晚於 UMD event_date 16 筆、早於 5 筆。
+    - UMD event_date 常為入侵或偵測日：HBI 改用 8-K 05-31（UMD 08-16 為後來的資料外洩通報）、AMD 改用 RansomHouse 06-27 列名（UMD 03-09）、Dropbox 11-01、GitHub 2023-01-30、Gen Digital 2023-01-09、PayPal 2023-01-18。
+    - ZEN：首次公開為 2023-01-13 客戶通知，當時 Zendesk 已私有化下市；保留在名單（事件時上市），T7.5 會因無行情而缺漏，Phase 6 依「已比對發行人，行情缺漏」處理。
+  - e. events_v4_2022.csv：68 筆（Mixed 17、Disruptive 17、Exploitive 34），SHA-256 0de539a277a6c3b07aefa2888f86bf649af1aafda03a64cb953d3103feeea0e4；announce_year 2022 有 64 筆、2023 有 4 筆。
+  - f. 主編碼 severity_coded_2022.csv，SHA-256 699c99db6da0bb63234dede1c394b422322d75abf7ec5aa4ab1a30572ccfe52f：core_halt Y 6、U 19、N 9；ransomware Y 18；issuer 26、subsidiary 8；issuer 且 Y 5 筆。
+  - f. A2 補充編碼 severity_src_2022.csv，SHA-256 58fa62eea2a279ead76cde914e84b9f7e600e4c74f54b85cfd011426c73ed303：core_halt_src Y 6、U 15、N 13（主編碼 U 中 4 筆因原文寫明營運照常改 N：THC、ESI、PH、Eni）；issuer 且 Y_src 5 筆。
+  - 全程未計算任何新事件的 CAR，未開啟行情檔。
+- 2026-12-12 Phase 7／2021：
+  - b. review/review_2021.py → listing_2021.csv：有候選的 194 筆紀錄中納入 54 筆（營運影響 21、Exploitive 33）；排除 19 筆（非受害角色 8：Colonial Pipeline 非 Shell 控股、SonicWall 已由 Dell 出售、加盟或非控股等；事件時未上市 4：Zegna×2、Frontier 在 OTC、Mint Mobile；事件前已下市 3；非美國交易所上市 4）。改代號用現行代號（Copel→ELPC、Royal Dutch Shell→SHEL），已下市者用當時代號（RRD、SWIR、SAVE、WRK、ACOR、MIME、VGR）。
+  - c. A3 抽樣（種子 20261212+2021+1）：Exploitive 33 → 21；selected 共 42 筆。
+  - d. review/dates_2021.csv：regulator 13、company 12、media 9、claim 5、sec 3；date_status day_only 24、umd_source_only 17、registry_proxy 1。晚於 UMD event_date 11 筆、早於 1 筆（Shell 聲明 03-16 早於 UMD 03-23）。
+    - UMD event_date 為入侵或偵測日而改用公開日：RRD 8-K 12-27（UMD 12-01）、SUPN 11-24（UMD 11-14 為 Hive 宣稱入侵日）、GDDY 8-K 11-22（UMD 09-06）、Geico（BRK.B）加州 AG 通報約 04-15（registry_proxy）、HPE 11-15。
+    - HOOD：11-08 收盤後公告，時間未逐字核對，暫依日期；T7.6 核對時間後若確認 16:00 後，t0 依 date_rule 移到下一交易日。
+  - e. events_v4_2021.csv：42 筆（Exploitive 21、Mixed 13、Disruptive 8），SHA-256 844f8073b640197ab7ca9386aa712b371045e49434089123b9175b55550f8ecc；announce_year 全為 2021。
+  - f. 主編碼 severity_coded_2021.csv，SHA-256 89ea0c5fcc09bd910313586c4cd3f859125505197cb2798aedef4488f4040457：core_halt Y 2、U 14、N 5；ransomware Y 16；issuer 19、subsidiary 2；issuer 且 Y 2 筆（SWIR、SBGI）。
+  - f. A2 補充編碼 severity_src_2021.csv，SHA-256 de182e2c9fd8ef3ecf058fc35737f14061646c8ec30102e4648d571f8d34cb01：core_halt_src Y 2、U 13、N 6（ACN、SUPN 原文寫明營運不受影響，U→N；GES 原文為勒索後外洩通報，N→U）；downtime_src 全為 unknown（未逐字核對天數者一律從保守）；issuer 且 Y_src 2 筆。
+  - 全程未計算任何新事件的 CAR，未開啟行情檔。
+- 2026-12-12 Phase 7／2020：
+  - b. review/review_2020.py → listing_2020.csv：有候選的 239 筆紀錄中納入 95 筆（營運影響 54、Exploitive 41）；排除 35 筆（事件時未上市 9：Coinbase、Roblox、Reddit、Petco、Swvl、Coincheck、SK hynix、Sangoma、River City Bank；非美國交易所上市 9；非受害角色 7：UPS Store 加盟店、Wind River 已出售、Absa 非控股、冒充銀行的釣魚活動 4；同一事件重複列 4：Sapiens×2、PayPal／Venmo／Braintree 同一 DDoS、SolarWinds SUPERNOVA；事件前已下市 3：B&N、Staples、Sears/Kmart）。
+    - 新增排除類別 `disclosed_before_period` 3 筆：Micron（UMC 認罪，2018 年起訴已公開）、Microsoft 前員工竊盜（2019 年逮捕已公開）、SEA 公開 Microsoft 發票（2014 年事件，UMD 年份誤植）。依 date_rule 第 1 節「同一事件取最早公開日」，公開日在研究期之前。
+    - 比對器誤配而人工更正：The National→GCI（Newsquest 屬 Gannett）、GEO Group→GEO、Sapiens→SPNS（原配母公司 Formula Systems）。
+    - 查證後保留：Canon ADS 2023-03 才自 NYSE 下市、Orange ADS 2024-10 才下市，事件時都在 NYSE；River City Bank 2026-08 才在 Nasdaq 上市，排除。
+  - c. A3：Exploitive 41 筆少於營運影響 54 筆，不抽樣；selected 共 95 筆。
+  - d. review/dates_2020.csv：media 50、company 23、claim 12、regulator 6、sec 4；date_status umd_source_only 72、day_only 23。晚於 UMD event_date 9 筆、早於 2 筆。
+    - 改用公開日：Magellan 05-12（UMD 04-11 為攻擊日）、Orange 07-15（UMD 07-04 為攻擊日）、Blackbaud 07-16、Carnival 8-K 08-17、AJG 8-K 09-28、MTX 8-K 10-26、GoDaddy SSH 事件客戶信 05-04、AstraZeneca Reuters 11-27、Cisco 12-18；早於 UMD：Canon 08-05、Cisco WebEx DOJ 08-26。
+    - FireEye 12-08 盤後公告，時間待 T7.6 核對；umd_source_only 占 76%，比其他年份高，T7.6 優先補查營運影響事件。
+  - e. events_v4_2020.csv：95 筆（Exploitive 41、Mixed 30、Disruptive 24），SHA-256 15e8a6ed4c41558d90d79baaba0daf295bbd83e10b230f6c080529c3fbed6961；announce_year 全為 2020。
+  - f. 主編碼 severity_coded_2020.csv，SHA-256 d1a669126af7c90c82cbe7ecf7a9c920cdaf65171db8989bd276995b3b74476b：core_halt Y 1、U 42、N 11；ransomware Y 38；issuer 49、subsidiary 5；issuer 且 Y 1 筆（UHS）。GEO、CSCO 的 description 為亂碼，編 U。
+  - f. A2 補充編碼 severity_src_2020.csv，SHA-256 f6e864b8d30b7f71856e21fee72981b73b0e894b622e0d36f5dda6bf9bc32833：core_halt_src Y 2、U 38、N 14（Honda 原文寫明數座工廠停產、Garmin 全球服務與生產中斷，U→Y；UHS 原文寫明以備援流程持續照護，比照 2022 THC，Y→N；Equinix、Tyler、Blackbaud、Manchester United 原文寫明營運不受影響，U→N）；downtime_src 只有 Garmin 為 2to7d，其餘 unknown；issuer 且 Y_src 2 筆。
+  - 全程未計算任何新事件的 CAR，未開啟行情檔。
+- 2026-12-12 Phase 5c（A4）：
+  - 使用者看過 2020 年資料品質與 COVID 估計窗問題後，決定排除受崩盤影響的事件，採寬定義（2020-02-20～04-30），新期間從 t0 = 2021-04-16 起算。
+  - T5.5：analysis_plan_v4.md 新增第 8 節 A4。估算新期間 291 筆（營運影響 131），RQ2b 處理組 13 筆、RQ2b-S 18 筆；2020 年凍結檔保留但不使用。
+  - T5.6：SEC 聯絡字串存於 `analysis/v4/.env`，`git check-ignore` 確認被 .gitignore 第 7 行 `.env` 排除，不會進版本控制。
+  - T5.7：T7.5 行情起點改為 2020-04-01；T7.6、T6.1 限新期間。
+  - 全程未計算任何新事件的 CAR。
+- 2026-12-12 T7.6（SEC 與日期重查）：
+  - T7.6a：`sec/sec_lib.py`、`sec/cik_v4.py` → `sec/cik_v4.csv`（236 個代號，27 筆手動）。初版有 3 個代號被現行的新實體沿用而對錯 CIK（SBGI→Sinclair, Inc.、SUPN→Supernus, Inc.、SKYD→Skydance），改為事件當時的 CIK（912752、1356576、813828），並在 cik_v4.py 加入「申報期間須涵蓋事件日」的檢查；剩下 OZK（向 FDIC 申報）與 ZEN（2022 年已下市）兩個預期內的警告。
+  - T7.6b：EDGAR 全文檢索（EFTS）漏掉 RRD 的 8-K（用詞為 systems intrusion），改為逐 CIK 讀 submissions，再以資安關鍵字比對 8-K／6-K（含 EX-99）與定期報告全文。修正 CIK 後重跑：291 筆中 128 筆有命中，共 186 列。人工判讀後多數是風險因素的制式文字；採用 47 筆修正（`review/recheck_t76.py` 的 P）：6 筆改為更早的 SEC 揭露日（ATEN 02-07、FRME 07-05、SFBC 07-14、SSD 實際送件 10-11、HCSG 2024-10-16、PHR 2024-05-30），41 筆補上美東送件時間，其中 24 筆在 16:00 以後，T6.1 依 date_rule 把 t0 移到下一個交易日。
+  - T7.6c：106 筆逐筆搜尋（`review/recheck_t76.py` 的 D）。69 筆維持原日，附註寫明查證結果；34 筆改日（sec 9、regulator 8、claim 8、company 5、media 4）。常見原因是 UMD event_date 其實是入侵日、偵測日或供應商通知日（例如 LMB、KKR、HLMN、SRCE、LDOS），或與更早公開的同一事件重複（TCBK、KOF、CYH、AZO、UNH 依 date_rule 第 1 節取最早日，T6.1 去重）。IBEX 改為 2020-10-22（20-F），依 A4 移出新期間。KR 183b 公司稱為內部錯誤、非資安事件，T6.1 再檢查是否納入。
+  - 搜尋限制：bleepingcomputer、databreaches.net 拒絕自動抓取，這兩個網站只用搜尋摘要；SUPN 新聞稿的時間取自 StockTitan 轉載的 GlobeNewswire 時間戳（18:58 EST），8-K 20:59 送件，兩者都在盤後。
+  - T7.6d：2021 年新期間 6 筆營運影響事件依原文重編（IBEX 已移出）。SBGI 新聞稿只寫「disruption to parts of the Company's business」，Y→U（原 Y 依據未能逐字核對的媒體摘要）；SUPN（N）、RRD（U）、RLGT（U，原依據誤為 2022 年資料外洩通報）、TTEC（U，Krebs 原文）、ACN（N）改為逐字引用。另查對話紀錄：2022–2024 年的補充編碼寫入前沒有用網頁讀取工具打開原文，依據是搜尋結果摘要（2022 年約 20 次搜尋、2023 年約 67 次、2024 年約 105 次），屬於未逐字核對；是否重編待使用者決定。2022–2024 年 src 腳本未重跑：它的 src_url 會改指 T7.6 後的新首次來源，與當初實際的編碼依據不一致。
+  - T7.6e：dates_2021～2024.py 的 main() 都改為先套用 `review/recheck_t76.py`，原 DATES 條目不改，供稽核。合計套用 150 筆（2021 年 11、2022 年 33、2023 年 80、2024 年 26）。新舊 SHA-256：
+    - events_v4_2021.csv 844f8073…8ecc → eb068752696042be6465389cd969511c162e715d23b45be1baae1331d2f8fe3b
+    - events_v4_2022.csv 0de539a2…a0e4 → 2dd13f4587199ba58016202e7ff3de24de1fd16490fd4ef4b2fef632e3731feb
+    - events_v4_2023.csv f131cf74…d6b3 → 70709976430115dd8813aab48c7c3829881696fff804671356125e3014c210de
+    - events_v4_2024.csv 08847a82…498c → 0901571781d7838633e0223cb92e7308cd03ee3406b8a500cea7bc235a701310
+    - severity_src_2021.csv de182e2c…cb01 → bafb8705399482effe7e22a7ba47cb126d1016ea95735683dc61baf909cd002b（core_halt_src Y 1、U 14、N 6）
+    - 主編碼 severity_coded_2021～2024、盲化工作表、severity_src_2022～2024 的 SHA-256 都沒有變。
+  - 新期間（公開日 ≥ 2021-04-16）現有 290 筆（2021 年 14、2022 年 68、2023 年 130、2024 年 78），營運影響 130 筆，尚未去重；date_status 為 day_only 150、umd_source_only 70、exact 58、registry_proxy 12。
+  - 全程未計算任何新事件的 CAR，未開啟行情檔。
+
