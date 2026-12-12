@@ -114,6 +114,20 @@
   - [x] **T7.7b 執行與檢查。** 列出 finance_status、confound_status 分布；抽查 5 筆市值與 8-K 命中的原始網址；說明缺漏原因（無 CIK、無 XBRL、下市無收盤價等）。不計算任何報酬。
   - [x] **T7.7c 紀錄。** SHA-256 與分布寫入本檔。
 
+- [x] **T7.8 補財務控制缺值**（使用者 2026-12-12 同意）。main 欄位保留不動；補值另存 `controls/controls_supp_v4.csv`，並產生合併欄 `ln_market_cap_final`、`pb_final`、`finance_final_source`（main／main_split_adjusted／supp_A…F）。規則在看結果前寫定，全部只用公開日前已申報的資料（申報日與期末日都早於公開日，同 main 的 cutoff）。收盤價沿用 main 的做法：Yahoo close，取公開日前一交易日。
+  - [x] **T7.8a 規則與程式** `controls/controls_supp_v4.py`：
+    - A 權益非正（美國申報者）：市值 = 收盤價 × XBRL 股數；P/B 經濟上無定義，留空。狀態 cap_only_negative_equity。
+    - B 美國申報者只揭露含非控制權益的權益：母公司權益 = StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest − MinorityInterest（同一期末日）；沒有 MinorityInterest 就直接用前者，並在附註註明。
+    - C 股數缺（雙重或多重股權）：取公開日前最近一份 10-Q／10-K（外國申報者用 20-F／40-F）inline XBRL 封面上所有 dei:EntityCommonStockSharesOutstanding 的合計，乘上上市股類的收盤價。
+    - D 外國申報者（20-F／40-F）：權益依序取 ifrs-full:EquityAttributableToOwnersOfParent、us-gaap:StockholdersEquity、ifrs-full:Equity，取期末日最新的一筆；非美元的，用公開日前一交易日的 Yahoo `<幣別>USD=X` 收盤匯率換算。股數依序用 companyfacts 的 dei 股數、封面 inline XBRL 的合計。美國上市為 ADS 者，市值 = ADS 價格 × 普通股數 ÷ 每 ADS 代表的普通股數；比率逐家從 20-F 原文查證，記錄網址。股權結構無法以固定比率換算者（如 KOF 的 units）標記 unresolved。
+    - E 無收盤價或不向 SEC 申報（下市代號、EA、OZK、ZEN）：本任務不處理，等 CRSP 補行情。
+    - 抽查後追加（看到 main 邏輯本身的缺陷後補寫，仍不涉及任何報酬）：
+      - 分割還原：Yahoo chart 的 close 其實已回溯調整分割（含反向分割與 Yahoo 視為分割的分拆），不是原始價格。final 欄的收盤價乘回公開日前一交易日之後所有分割因子的乘積。
+      - F 過舊資料：main 的股數或權益期末日早於公開日超過 400 天（標籤停用；例如 CMCSA 股數是 2009 年的，UNH 權益是 2015 年的）。股數改用封面；本國申報者的權益改用 B 規則標籤，外國申報者的權益改用 D 規則。
+      - 封面股數排除優先股 context（SLF 40-F 封面列了 8 個優先股類）；BRK 的 A 股按 1 A = 1500 B 換算；RIO 為雙重上市公司，一律用封面合計。
+  - [x] **T7.8b 執行與抽查**：列出各類補到的筆數；每類抽查 2 筆，與公開資料（年報或新聞報導的市值）核對數量級。
+  - [x] **T7.8c 紀錄**：記錄 SHA-256 與分布，更新本檔。
+
 ## Phase 6 分析（資料收集停止後才執行一次）
 
 - [ ] **T6.1 合併。** main 的 192 筆加上 v4 新事件；依實際交易日曆只保留 t0 ≥ 2021-04-16 的新事件（A4）；去除同一股票同一交易日的重複。
@@ -244,4 +258,11 @@
   - confound_status：recorded_8k 32、no_tagged_8k_found 258。
   - 抽查：HAL 2023-06-30 市值 298 億美元、MCHP 2024-08-19 440 億、AWK 2024-10-04 278 億、GCI 2023-12-08 3 億，數量級都合理。8-K 命中網址抽查 SUPN（11-24 Item 2.01 併購 Adamas）、PRU、BDN，都是事件窗內的申報。
   - 未計算任何報酬或 CAR；finance_close 為 main 邏輯中的事件前收盤價水準，不是報酬。
-
+- 2026-12-12 T7.8：controls/controls_supp_v4.py → controls_supp_v4.csv（290 列，SHA-256 419ebb05a8111811877067c5caaf21607a6ba3e1db48afec178116a2c37affcf）；controls_v4.csv 不動（5695059b…）。
+  - finance_final_source：main 157、supp_D 29、supp_C 24、supp_A 21、supp_F 20、main_split_adjusted 9、supp_B 8、missing 22。ln_market_cap_final 有值 268 列；pb_final 有值 235 列（A 類與權益非正者 P/B 留空）。
+  - 補值狀態：D 估計 26、cap_only 3、unresolved 1（KOF）；C 估計 16、cap_only 8、無收盤價 4（INFA、ROKU×2、BTM）；B 估計 7、cap_only 1（SABR）；A cap_only 21、無收盤價 2（RRD、BBBY）；F 估計 20；E 未處理 15。
+  - 偏離（需在報告揭露）：main 邏輯本身有兩個缺陷，main 的 192 筆可能也受影響。一是 Yahoo close 已回溯調整分割：本期 15 筆 final 值乘回分割因子，例如 NVDA 10:1、WMT 3:1、SONY 5:1、JOB 1:30、FUBO 1:12。二是股數或權益停在多年前的標籤。main 欄位保留原值，修正只用於 final 欄。
+  - ADS 比率逐家查 20-F／40-F 原文並寫在程式內；F 類追加 CHKP 1（20-F 2022-04-14）、TM 10（20-F 2023-06-30）。VEON 2023-03-01 起 1:25。
+  - 抽查（數量級與公開市值相符）：A：MCD 2022-02 1,822 億、BA 2022-07 924 億；B：VZ 2022-05 2,152 億、PG 2023-03 3,397 億；C：DELL 2024-05 939 億、HOOD 2021-11 318 億；D：SONY 2023-09 1,114 億、SLF 2023-07 298 億（排除優先股前誤為 324 億）；F：UNH 2023-07 4,311 億、BRK-B 2024-01 7,876 億；分割還原：NVDA 2022-02 5,937 億、VEON 2022-12 11 億（還原前誤為 264 億）。
+  - 已知限制：SGI 2023-07 的 P/B 228，是因為帳面權益極小（大量買回庫藏股），屬真實極端值；分析時將 P/B 取對數或縮尾。
+  - 未計算任何報酬或 CAR。
