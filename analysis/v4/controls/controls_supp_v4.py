@@ -32,6 +32,22 @@ pc.CACHE = V4 / ".cache" / "sec" / "controls"
 # 每 ADS 代表的普通股數（逐家由事件前最近一份 20-F／40-F 原文查證）。普通股直接上市者為 1。
 # 值：(比率, 依據)；VEON 依事件日分段（2023-03 起 1 ADS = 25 股）。
 ADS_RATIO = {
+    # T7.9 main 樣本（依事件前最近一份 20-F／40-F 封面）
+    "TU": (1, "40-F 2026-02-12 封面: Common Shares listed on NYSE"),
+    "TRI": (1, "40-F 2026-03-05 封面: Common Shares listed on Nasdaq"),
+    "PHG": (1, "20-F 2026-02-19 封面: Common Shares listed on NYSE"),
+    "ALC": (1, "20-F 2026-02-24 封面: Ordinary Shares listed on NYSE"),
+    "EC": (20, "20-F 2026-04-30 封面: ADSs each representing 20 common shares"),
+    "NYAX": (1, "20-F 2026-03-09 封面: Ordinary shares listed"),
+    "NVO": (1, "20-F 2026-02-04 封面: American Depositary Receipts, each representing one B Share"),
+    "ERIC": (1, "20-F 2025-03-11 封面: American Depositary Shares (each representing one B share)"),
+    "RELX": (1, "20-F 2026-02-19 封面: ADSs each representing one RELX PLC ordinary share"),
+    "STLA": (1, "20-F 2025-02-27 封面: Common Shares listed on NYSE"),
+    "BRSL": (1, "20-F 2025-02-25 封面: Ordinary Shares listed"),
+    "KT": (0.5, "20-F 2025-04-29 封面: ADSs each representing one-half of one share"),
+    "BRAG": (1, "40-F 2025-03-31 封面: Common Shares listed"),
+    "SKM": (5 / 9, "20-F 2024-04-29 封面: ADSs each representing five-ninths of one share"),
+    "MUFG": (1, "20-F 2024-07-30: ADSs, each representing one share of common stock"),
     "CHKP": (1, "20-F 2022-04-14 封面: Ordinary shares listed on NASDAQ（F 類）"),
     "TM": (10, "20-F 2023-06-30 封面: Each American Depositary Share representing ten shares（F 類）"),
     "CHT": (10, "20-F 2023-04-17: one ADS represents 10 common stocks"),

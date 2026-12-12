@@ -128,6 +128,16 @@
   - [x] **T7.8b 執行與抽查**：列出各類補到的筆數；每類抽查 2 筆，與公開資料（年報或新聞報導的市值）核對數量級。
   - [x] **T7.8c 紀錄**：記錄 SHA-256 與分布，更新本檔。
 
+- [x] **T7.9 修正 main 192 筆的控制變數**（使用者 2026-12-12 同意）。合併分析（T6.1）時新舊樣本要用同一套口徑。main 的 `data/events.csv` 只讀不改；輸出 `analysis/v4/controls/controls_main_v4.csv`（每個 main source_slug 一列），欄位與 controls_supp_v4.csv 相同，含 `ln_market_cap_final`、`pb_final`、`finance_final_source`。
+  - [x] **T7.9a 規則與程式** `controls/controls_main_v4.py`：直接沿用 T7.8 的函式（supplement、split_factor），規則完全相同，不另訂規則：
+    - 分割還原：所有有收盤價的列都乘回分割因子；Yahoo 代號取 finance_price_url 內的代號，沒有網址時用 symbol（「.」換成「-」）。
+    - F 過舊（> 400 天）、A 權益非正、B 只有含非控制權益的權益、C 缺股數、D 外國申報者；ADS 比率一律逐家查 20-F／40-F 原文並記錄依據。
+    - 例外：finance_basis 有人工註記的列（例如 A+B 股類合計、更正公開日後重查），保留 main 的股數與權益，只做分割還原；SKYD（合併、資本重組中）與 HPE（首次公開日在研究期外）保留 main 的判定，final 欄留空。
+    - 交易日曆用 data/prices.csv 的 SPY；收盤價取公開日前一交易日。
+    - 執行中追加（仍不涉及報酬）：一是 main 的收盤價須等於 Yahoo 現行的調整後收盤價才乘回因子，因為 UONE 人工列已手動移除 2026 年的 1:10 反向分割，不可再乘一次；二是 main 收盤價不是來自 Yahoo 的列（Stock Analysis、chartexchange），無法查分割，保留原值並標記 main_split_unverified。
+  - [x] **T7.9b 執行與抽查**：列出各類筆數；每類抽查 2 筆，核對市值數量級；比較修正前後有變動的列。
+  - [x] **T7.9c 紀錄**：記錄 SHA-256、分布與偏離，更新本檔。
+
 ## Phase 6 分析（資料收集停止後才執行一次）
 
 - [ ] **T6.1 合併。** main 的 192 筆加上 v4 新事件；依實際交易日曆只保留 t0 ≥ 2021-04-16 的新事件（A4）；去除同一股票同一交易日的重複。
@@ -266,3 +276,14 @@
   - 抽查（數量級與公開市值相符）：A：MCD 2022-02 1,822 億、BA 2022-07 924 億；B：VZ 2022-05 2,152 億、PG 2023-03 3,397 億；C：DELL 2024-05 939 億、HOOD 2021-11 318 億；D：SONY 2023-09 1,114 億、SLF 2023-07 298 億（排除優先股前誤為 324 億）；F：UNH 2023-07 4,311 億、BRK-B 2024-01 7,876 億；分割還原：NVDA 2022-02 5,937 億、VEON 2022-12 11 億（還原前誤為 264 億）。
   - 已知限制：SGI 2023-07 的 P/B 228，是因為帳面權益極小（大量買回庫藏股），屬真實極端值；分析時將 P/B 取對數或縮尾。
   - 未計算任何報酬或 CAR。
+- 2026-12-12 T7.9：controls/controls_main_v4.py → controls_main_v4.csv（193 列，即 main events.csv 每列一筆；SHA-256 b4f34850033874b010ade6d5a2869142198244f920812ac844c673997394d4ac）。data/events.csv 未變（da1ce0b1…）；T7.8 重跑後輸出 hash 相同（419ebb05…）。
+  - finance_final_source：main 138、supp_F 18、supp_A 14、supp_D 10、main_split_unverified 9、supp_C 1、main_already_unadjusted 1（UONE）、missing_main_* 2（SKYD 合併中、HPE 研究期外，保留 main 判定）。市值有值：main 原本 183 列，修正後 191 列；P/B 有值：原本 163 列，修正後 174 列。
+  - ADS 比率依 20-F／40-F 封面逐家查證：EC 20、KT 1/2、SKM 5/9；TU、TRI、PHG、ALC、NYAX、NVO、ERIC、RELX、STLA、BRSL、BRAG、MUFG 為 1；SHEL、PSO、SLF、SONY 沿用 T7.8。
+  - main 原值的錯誤：
+    - ADS 比率未處理：EC 市值誤為 6,616 億美元，應為 325 億；KT 少算一半，49 億應為 98 億。
+    - 股數過舊：NKE 560 億應為 969 億（2015 年股數）；CMCSA 568 億應為 1,086 億（2009 年股數，另乘回分割因子 1.067）；LEVI 9 億應為 94 億；CHTR 393 億應為 179 億（2016 年股數）；TTAN 30 億應為 80 億；WDAY、ACN、ADT、RNG、GSHD 的變動較小。
+    - 權益過舊：UNH 的 P/B 10.9 應為 3.7（2015 年權益）；SYK 11.7 應為 6.1；DK 2.2 應為 23.3；HAS 4.4 應為 24.5（帳面權益大幅減少）。
+  - 外國申報者新補：TU×2、PHG、NVO、MUFG、SKM、BRAG、EC、KT、PSO 的 P/B；DKNG（C 類）市值 313 億。
+  - 抽查（數量級與公開市值相符）：F：NKE 969 億、CMCSA 1,086 億；D：NVO 1,911 億、MUFG 1,424 億；A：MCD 2,086 億、DELL 896 億（未變）；C：DKNG 313 億；分割：UONE 維持 main 人工值。
+  - main_split_unverified 9 列：WBD、KO、BTM、EA、SRDX、MASI 查 Yahoo 確認公開日後無分割；FARM、SEM、WOW 已下市，無法查。
+  - 結論：main 的 analyze.py 用的是原始欄位，修正值只在 v4 合併分析時使用；main 報告的 RQ 結果不變。v4 報告需揭露 main 控制變數的上述錯誤。未計算任何報酬或 CAR。
