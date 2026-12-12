@@ -176,7 +176,25 @@
   - [x] **T6.2a 程式** `analysis/v4/analyze_v4.py`：先用 main 期間重現 v3 的 main 結果（例如 v3 RQ2a −1.97），驗證程式後才納入新期間。
   - [x] **T6.2b 執行一次**：輸出 `analysis/v4/output/events_car_v4.csv`、`summary_v4.json`，記錄 SHA-256。
   - [x] **T6.2c 紀錄**：結果摘要與判定寫入本檔。
-- [ ] **T6.3 測試。** 單元測試、重現 main 的平均 CAR、行情驗證。
+- [x] **T6.3 測試。** 單元測試、重現 main 的平均 CAR、行情驗證。
+  - 原則：測試只驗證程式與資料的正確性，不改分析定義。若發現錯誤，修正後重跑 T6.2，記為偏離並寫明修正前後的差異。
+  - [x] **T6.3a 單元測試** `analysis/v4/test_v4.py`（unittest，比照 v3）：
+    - OLS：HC1 與 v3 `ols_hc1` 相同；CR1 在每筆一群時等於 HC1；權重全為 1 時加權 OLS 等於未加權；整數權重等於複製列；能還原已知斜率。
+    - 年份固定效果：以最早年份為基準，虛擬變數個數正確。
+    - A3 權重：每年 Exploitive 權重 = 該年營運影響筆數 ÷ 該年 Exploitive 筆數。
+    - 組別：RQ2a、RQ2b、RQ2b-S、RQ2c 在人工小樣本上的歸組；拿掉極端值的順序。
+    - 輸入凍結：merged_v4.csv 的雜湊不符時拒絕執行。
+    - merge_v4：`on_or_next` 的順延；`filings_check` 用假資料檢查窗口邊界、2.02 與其他指定 Item 的判定、只申報 6-K 者的標記、申報歷史不足的標記。
+  - [x] **T6.3b 真實資料測試**（同一檔）：
+    - 重現 main 的平均 CAR（−0.7291，n = 192），以及 v3 的兩個對照。
+    - 重跑 analyze_v4.py 與 merge_v4.py，輸出 SHA-256 與已記錄的相同。
+    - summary_v4.json 的筆數與 events_car_v4.csv 一致。
+  - [x] **T6.3c 行情驗證** `analysis/v4/prices/validate_v4.py` → `prices/validation_v4.md`：
+    1. prices_v4 與 data/prices.csv 重疊期間的 SPY 日報酬一致（容許差 1e-6）。
+    2. 以獨立寫的市場模型（不呼叫 analyze.market_car）重算新期間 265 筆的 CAR，與 events_car_v4.csv 比較，容許差 1e-6 個百分點。
+    3. 掃描新期間各事件估計窗與事件窗中單日報酬絕對值 > 50% 的紀錄，逐筆列出供人工判讀（可能是分割或代號錯配）。
+    4. 改用新代號的 5 個代號（GCI→TDAY、HLX→HOS、COMM→VISN、DOOO→DOO、ABB→ABBNY）：確認行情涵蓋事件窗。
+  - [x] **T6.3d 紀錄**：測試結果與發現寫入本檔。
 
 - [ ] **T6.4 報告與交付。** 寫 `analysis/v4/report_v4.md` 與 README；最終重跑；確認 `git diff HEAD` 為空。
 
@@ -349,3 +367,15 @@
   - 穩健性（新期間與合併，RQ2a、RQ2b）：拿掉 1–3 筆極端值、t0 順延、證實日、排除任何指定 8-K、A3 加權，CI 全部含 0。新期間 Disruptive 對 Exploitive +1.21 [−0.35, +2.77]，Mixed 對 Exploitive −0.29 [−1.24, +0.67]。
   - 探索性：新期間營運影響組內，核心停擺 Y 對 N/U 為 +1.20 [−1.46, +3.86]（16 對 105）。UMD 停擺天數在新期間幾乎全為 unknown（120／121），無法分析。
   - 解讀：v3 在 main 期間的探索性結果（發行人核心停擺 −5.05）沒有在獨立的新期間重現；新期間方向甚至為正。所有事件平均約 −0.8 個百分點的負向反應在兩期都存在，但營運影響事件並沒有比 Exploitive 更負。
+- 2026-12-13 T6.3：
+  - T6.3a–b：`analysis/v4/test_v4.py` 共 19 個測試，全部通過。
+    - OLS 6 個：HC1 與 v3 相同、CR1 在每筆一群時等於 HC1、權重檢查、還原斜率、群聚。
+    - 設計矩陣與 A3 權重 3 個；組別、極端值、雜湊、CAR 缺日 4 個；merge 的窗口邊界、Item 判定、6-K、申報歷史不足 3 個。
+    - 真實資料 3 個：main 平均 CAR −0.7291（n = 192）；筆數與 summary 一致；重跑 merge_v4、analyze_v4 後 merged_v4.csv、events_car_v4.csv、summary_v4.json 的 SHA-256 不變。
+    - v3 原有的 16 個測試仍全部通過。
+  - T6.3c：prices/validate_v4.py → prices/validation_v4.md。
+    1. SPY 重疊 623 個交易日，最大日報酬差 4.8e-7，通過。
+    2. 用獨立實作重算新期間 265 筆 CAR：最大差 1.4e-14 個百分點，估計天數全同，0 筆不一致。
+    3. 單日報酬絕對值 > 50% 的有 5 筆：TLS、GL、VEON、VKTX×2。查證後都是真實行情，不是分割或代號錯配，且都在估計窗；不處理。
+    4. 改用新代號的 5 個代號都涵蓋事件窗，估計天數 220。
+  - 沒有發現需要修正的錯誤，T6.2 結果不變。
