@@ -4,7 +4,8 @@
 
 輸出（本資料夾）：
 - prices_v4.csv      symbol,date,adjusted_close（Yahoo chart v8 的 adjclose，與 main 的 data/prices.csv 同格式）
-- t0_v4_2024.csv     slug,symbol,announcement_date,first_time_et,t0,t0_rule,price_coverage
+- t0_v4.csv          year,slug,symbol,event_type,announcement_date,first_time_et,t0,t0_rule,price_coverage
+                     （T7.5：events_v4_2021～2024 中 t0 ≥ 2021-04-16 的事件；t0_v4_2024.csv 為 T3.1 試點紀錄，不再產生）
 - validation.md      用同一套抓法重算 main 數筆事件的 CAR，與 main 價格算出的結果比較
 
 原始回應存在 analysis/v4/.cache/yahoo/（gitignored）。只對事件清單中的代號與 SPY 發出請求。
@@ -26,9 +27,18 @@ sys.path.insert(0, str(ROOT))
 from common import CACHE, write_csv  # noqa: E402
 from analyze import DATA, INCLUDED_CAR_SAMPLE, market_car, read_csv  # noqa: E402
 
-START, END = date(2022, 9, 1), date(2026, 1, 1)
+START, END = date(2020, 4, 1), date(2026, 1, 1)  # A4：t0 = 2021-04-16 的估計窗起點約為 2020-04-17
+YEARS = (2021, 2022, 2023, 2024)
+T0_MIN = "2021-04-16"  # A4 新期間
+AD_MIN = "2021-04-10"  # 公開日略早於 T0_MIN 者仍可能因非交易日／盤後順延進入新期間
 # 我們的代號 → Yahoo 代號。IGT 於 2025 年更名 Brightstar Lottery（同一檔 NYSE 證券），代號改為 BRSL。
-YAHOO_SYMBOL = {"UHAL.B": "UHAL-B", "IGT": "BRSL"}
+YAHOO_SYMBOL = {"UHAL.B": "UHAL-B", "IGT": "BRSL",
+                # T7.5：公司改名、同一檔證券換代號（Yahoo 搜尋確認；firstTradeDate 與原上市日相符）
+                "GCI": "TDAY",    # Gannett → USA TODAY Co.
+                "HLX": "HOS",     # Helix Energy Solutions → Hornbeck Offshore Services（同一 CIK 866829）
+                "COMM": "VISN",   # CommScope → Vistance Networks
+                "DOOO": "DOO",    # BRP Inc. 美國代號
+                "ABB": "ABBNY"}   # ABB ADS 2023 年自 NYSE 下市後於 OTC 以 ABBNY 交易，同一檔 ADS
 # Yahoo 已把代號重新分配給新證券（firstTradeDate 2026-07）的情況，比照 main 改用 Stock Analysis。
 # EA：與 main data/prices.csv 的 254 個重疊交易日相比，日報酬差異 0。
 STOCKANALYSIS = {"EA"}
@@ -131,9 +141,13 @@ def validate(fetched):
 
 
 def main():
-    events = list(csv.DictReader((V4 / "events_v4_2024.csv").open(encoding="utf-8-sig")))
-    symbols = sorted({e["symbol"] for e in events})
     fetched, failed = {"SPY": fetch("SPY")}, {}
+    days = sorted(fetched["SPY"])
+    events = [{**r, "year": y} for y in YEARS
+              for r in csv.DictReader((V4 / f"events_v4_{y}.csv").open(encoding="utf-8-sig"))
+              if r["announcement_date"] >= AD_MIN]
+    events = [e for e in events if compute_t0(e, days)[0] >= T0_MIN]  # 只抓新期間事件的代號
+    symbols = sorted({e["symbol"] for e in events})
     for s in symbols:
         try:
             fetched[s] = fetch(s)
@@ -147,6 +161,8 @@ def main():
     t0_rows = []
     for e in events:
         t0, rule = compute_t0(e, days)
+        if t0 < T0_MIN:
+            continue
         series = fetched.get(e["symbol"], {})
         idx = days.index(t0)
         est = [d for d in days[max(0, idx - 250):idx - 30]]
@@ -155,10 +171,10 @@ def main():
         cov = ("no_prices" if not series else
                "ok" if window_ok and n_est >= 120 else
                f"short_estimation_{n_est}" if window_ok else "car_window_missing")
-        t0_rows.append({"slug": e["slug"], "symbol": e["symbol"], "event_type": e["event_type"],
+        t0_rows.append({"year": e["year"], "slug": e["slug"], "symbol": e["symbol"], "event_type": e["event_type"],
                         "announcement_date": e["announcement_date"], "first_time_et": e["first_time_et"],
                         "t0": t0, "t0_rule": rule, "price_coverage": cov})
-    write_csv(HERE / "t0_v4_2024.csv", t0_rows)
+    write_csv(HERE / "t0_v4.csv", t0_rows)
 
     val = validate(fetched)
     lines = ["# T3.1 行情抓法驗證", "",

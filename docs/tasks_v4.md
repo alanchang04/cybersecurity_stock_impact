@@ -98,7 +98,11 @@
 | 2021 | [x] | [x] | [x] | [x] | [x] | [x] | [x] |
 | 2020 | [x] | [x] | [x] | [x] | [x] | [x] | [x] |
 
-- [ ] **T7.5 行情**：一次重跑 `fetch_prices.py`，期間改從 2020-04-01 起（A4），只抓新期間（t0 ≥ 2021-04-16）事件的代號；重做抓法驗證，產生各年的 t0。
+- [x] **T7.5 行情**：一次重跑 `fetch_prices.py`，期間改從 2020-04-01 起（A4），只抓新期間（t0 ≥ 2021-04-16）事件的代號；重做抓法驗證，產生各年的 t0。
+  - [x] **T7.5a 改程式。** `prices/fetch_prices.py`：START 改為 2020-04-01；事件改讀 events_v4_2021～2024 中公開日 ≥ 2021-04-10 的列，依 SPY 交易日曆算 t0 後只保留 t0 ≥ 2021-04-16；輸出 `t0_v4.csv`（各年合併，附 year 欄），`t0_v4_2024.csv` 保留為試點紀錄不覆寫。只計算 price_coverage（估計窗天數、事件窗是否完整），不計算報酬。
+  - [x] **T7.5b 抓取與失敗處理。** 執行後列出抓不到或幣別不符的代號；已下市或改代號者逐一查證替代來源或代號對照，寫入程式常數並註明理由；仍無法取得者標記 no_prices，留給 Phase 6 依「已比對發行人，行情缺漏」處理。
+  - [x] **T7.5c 抓法驗證。** 重跑 validation（main 8 筆事件 CAR 差 ≤ 0.01 個百分點），結果寫入 `validation.md`。
+  - [x] **T7.5d 紀錄。** 記錄 prices_v4.csv、t0_v4.csv 的 SHA-256，t0_rule 與 price_coverage 分布，更新本檔。
 - [x] **T7.6 SEC 與日期重查**（使用者 2026-12-12 確認；範圍是新期間 t0 ≥ 2021-04-16 的 291 筆）。聯絡字串從 `analysis/v4/.env` 的 `SEC_USER_AGENT` 讀取。
   - [x] **T7.6a 工具與 CIK。** `sec/sec_lib.py`：讀 .env、每秒最多 5 次請求、原始回應快取在 `.cache/sec/`（gitignored）。`sec/cik_v4.py` → `sec/cik_v4.csv`：新期間全部代號對到 CIK；已下市代號用 EDGAR 公司名稱查詢補上並註明。
   - [x] **T7.6b EDGAR 日期核對。** `sec/edgar_dates.py` → `sec/edgar_hits.csv`：每筆事件用 EDGAR 全文檢索，條件為該 CIK、期間 [UMD event_date − 30 天, announcement_date + 3 天]、資安關鍵字；附表單、送件日與 acceptanceDateTime（換成美東時間）。人工判讀：SEC 揭露早於現有公開日，或同日且有時間，就更新 `dates_Y.py`。
@@ -223,4 +227,11 @@
     - 主編碼 severity_coded_2021～2024、盲化工作表、severity_src_2022～2024 的 SHA-256 都沒有變。
   - 新期間（公開日 ≥ 2021-04-16）現有 290 筆（2021 年 14、2022 年 68、2023 年 130、2024 年 78），營運影響 130 筆，尚未去重；date_status 為 day_only 150、umd_source_only 70、exact 58、registry_proxy 12。
   - 全程未計算任何新事件的 CAR，未開啟行情檔。
+- 2026-12-12 T7.5（行情）：
+  - T7.5a：fetch_prices.py 的 START 改為 2020-04-01；事件改讀 events_v4_2021～2024，依 SPY 交易日曆算出 t0 後只保留 t0 ≥ 2021-04-16，只對這些事件的代號抓行情（BRK.B 的 t0 為 2021-04-15，不在新期間，不抓）。輸出 t0_v4.csv；t0_v4_2024.csv 為試點紀錄，保留在 git 中不再產生。
+  - T7.5b：235 個代號抓到 218 個。第一次執行時，Yahoo 對已改名公司的舊代號回應「Data doesn't exist」，改用新代號：GCI→TDAY、HLX→HOS、COMM→VISN、DOOO→DOO，另將 ABB→ABBNY（ADS 自 NYSE 下市後在 OTC 交易）。這 5 個代號都經 Yahoo 搜尋確認，firstTradeDate 與原上市日相符，交易日數與 SPY 相同（1,446）。其餘 17 個代號已下市，或代號被新證券沿用：ACOR、ARC、ATVI、BBBY、BTM、COOP、HBI、INFA、KLG、LEG、NXGN、OPOF、ROKU、RRD、TWTR、VRE、ZEN。也試過其他來源：Stock Analysis 免費 API 最多約 5 年，下市股票只剩最後 1 年；Stooq 要求 JavaScript 驗證；Nasdaq API 回 403。這些事件依規則標記為 no_prices。
+  - 結果：t0_v4.csv 共 290 筆。t0_rule：same_day 232、non_trading_next 30、after_close_next 28。price_coverage：ok 270、no_prices 18（其中營運影響 7 筆：RRD、HBI、NXGN、LEG、INFA、ATVI、COOP）、EA 2021-06-10 的事件窗缺行情（Stock Analysis 只有約 2021-12 以後）、HOOD 估計窗只有 42 天（2021-07 才 IPO，屬實際限制）。
+  - T7.5c：重算 main 8 筆事件的 CAR，差 0.0000 個百分點，8/8 通過。
+  - T7.5d：prices_v4.csv SHA-256 34989a4dafff516f962dbe99dcb54b38350e30e3a37800ebd0e296ce9365cba4；t0_v4.csv SHA-256 b9ebbed7d0e5561ccf1cbf6104cc7902bc353a4d2d8cfd5fc60e4e986adc4078。
+  - 只計算估計窗天數與事件窗是否完整，未計算任何新事件的報酬或 CAR，也沒有開啟價格內容檢視。
 
