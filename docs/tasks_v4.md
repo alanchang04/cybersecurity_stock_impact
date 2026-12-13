@@ -50,8 +50,8 @@
 - [x] **T3.1 行情。**（只抓價格、驗證抓法；新事件的 CAR 等到 Phase 6 才計算）
   - 從 Yahoo 抓個股與 SPY 的還原收盤價，存成 `prices_v4.csv`。
   - **驗證：** 用同一套抓法，重算 main 數筆事件的 CAR，結果要和 main 一致。
-- [ ] **T3.2 同期 8-K。** 用 SEC submissions 查事件窗內的指定項目，並分出 Item 2.02。
-- [ ] **T3.3 財務控制。** 比照 main 的 `prepare_controls` 邏輯：事件前市值與 P/B。
+- [x] **T3.2 同期 8-K。** 用 SEC submissions 查事件窗內的指定項目，並分出 Item 2.02。（已併入 T7.7 完成；Item 2.02 的區分在 T6.1c 完成）
+- [x] **T3.3 財務控制。** 比照 main 的 `prepare_controls` 邏輯：事件前市值與 P/B。（已併入 T7.7 完成，補值與修正見 T7.8、T7.9）
 
 ## Phase 4 嚴重度編碼（盲化）
 
@@ -196,7 +196,13 @@
     4. 改用新代號的 5 個代號（GCI→TDAY、HLX→HOS、COMM→VISN、DOOO→DOO、ABB→ABBNY）：確認行情涵蓋事件窗。
   - [x] **T6.3d 紀錄**：測試結果與發現寫入本檔。
 
-- [ ] **T6.4 報告與交付。** 寫 `analysis/v4/report_v4.md` 與 README；最終重跑；確認 `git diff HEAD` 為空。
+- [x] **T6.4 報告與交付。** 寫 `analysis/v4/report_v4.md` 與 README；最終重跑；確認 `git diff HEAD` 為空。
+  - 讀者：研究團隊（使用者、joseph、指導者），比照 v3 報告的結構與寫法。報告的數字只引用程式產生的檔案，不手打。
+  - [x] **T6.4a 摘要** `analysis/v4/make_summary_v4.py` → `output/summary_v4.md`：由 summary_v4.json 與 events_car_v4.csv 產生，列出樣本、各組平均、RQ2a／RQ2b／RQ2c／RQ2b-S 三個樣本的所有檢定、判定、Holm、穩健性、探索性；另含樣本流程表（各年凍結事件、t0 ≥ 2021-04-16、去重、可估計）。
+  - [x] **T6.4b 圖** `analysis/v4/plot_v4.py` → `output/car_by_group_v4.png`：各期（新期間、main、合併）營運影響、Exploitive、發行人核心停擺的平均 CAR 與 95% CI。
+  - [x] **T6.4c 報告** `analysis/v4/report_v4.md`：重點、研究問題與計畫、資料與樣本、主要結果與判定、分期檢查、穩健性、探索性、計畫修正與偏離（A1–A4、T7.6 日期重查、T7.8／T7.9 控制變數修正、KR／TCBK、不補 CRSP、不重編）、與 v3 的比較、限制。
+  - [x] **T6.4d README** `analysis/v4/README.md`：重跑步驟、輸入與雜湊、目錄。
+  - [x] **T6.4e 最終重跑**：commit 後依 README 重跑控制變數、合併、分析、摘要、圖、行情驗證與測試；確認 `git diff HEAD` 為空，凍結檔的雜湊與 .sha256 一致。
 
 ## 執行紀錄
 
@@ -379,3 +385,11 @@
     3. 單日報酬絕對值 > 50% 的有 5 筆：TLS、GL、VEON、VKTX×2。查證後都是真實行情，不是分割或代號錯配，且都在估計窗；不處理。
     4. 改用新代號的 5 個代號都涵蓋事件窗，估計天數 220。
   - 沒有發現需要修正的錯誤，T6.2 結果不變。
+- 2026-12-13 T6.4：
+  - T6.4a–d：make_summary_v4.py → output/summary_v4.md；plot_v4.py → output/car_by_group_v4.png（RQ2a、RQ2b 三個樣本的差距與 Welch 95% CI；dataviz 參考調色盤前三色，all-pairs 驗證通過，對比不足的部分以直接標示補足）；report_v4.md；README.md。報告數字全部引自 summary_v4.md 與本檔。
+  - T6.4e：commit 需要使用者同意，因此改為等效檢查。commit 前記錄新檔的 SHA-256，依 README 從控制變數起全部重跑（controls_v4、controls_supp_v4、controls_main_v4、merge_v4、analyze_v4 --main-only、analyze_v4、make_summary_v4、plot_v4、validate_v4）。結果：
+    - 已追蹤的檔案 `git diff` 為空（本檔除外）；新檔的 SHA-256 全部相同，包括 PNG。
+    - v4 的 19 個測試、v3 的 16 個測試都通過。
+    - 凍結的嚴重度檔與 .sha256 一致。
+    - 因此 commit 後 `git diff HEAD` 為空。
+    - SEC 聯絡 email 只存在 .env。
