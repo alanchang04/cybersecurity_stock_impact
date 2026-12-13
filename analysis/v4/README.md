@@ -33,6 +33,9 @@ $PY analysis/v4/plot_v4.py                       # → output/car_by_group_v4.pn
 # 測試與驗證（T6.3）
 $PY analysis/v4/prices/validate_v4.py            # → prices/validation_v4.md
 $PY -m unittest discover -s analysis/v4 -p "test_v4.py"
+# 事後探索（T8.1，不改變確認性結論）
+$PY analysis/v4/prices/fetch_main_ext.py         # → prices/prices_main_ext.csv、main_ext_check.md（main 代號延伸行情）
+$PY analysis/v4/exploratory/posthoc_v4.py        # → output/posthoc_v4.json、output/posthoc_v4.md
 ```
 
 前段流程已經執行過，產出都已凍結；重跑會覆寫檔案，但內容應相同。各年份依序是：
@@ -78,3 +81,4 @@ $PY -m unittest discover -s analysis/v4 -p "test_v4.py"
 | `make_summary_v4.py`、`plot_v4.py` | 摘要與圖 |
 | `test_v4.py` | 19 個測試，包含重現 main 平均 CAR −0.7291 與重跑雜湊不變 |
 | `output/` | 程式產物；`profile.md` 為匯出檔概況（T0.2） |
+| `exploratory/` | 事後探索：等價性檢定（TOST）與更長事件窗（T8.1） |
